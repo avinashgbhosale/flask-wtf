@@ -321,6 +321,23 @@ def test_exempt_parent_blueprint_shared_child_and_custom_name(app, csrf, client)
     assert client.post("/protected/shared/").status_code == 400
 
 
+def test_exempt_blueprint_does_not_exempt_unrelated_alias(app, csrf, client):
+    parent = Blueprint("parent", __name__)
+    child = Blueprint("child", __name__)
+
+    @child.route("/", methods=["POST"])
+    def child_view():
+        pass
+
+    parent.register_blueprint(child, name="nested", url_prefix="/nested")
+    csrf.exempt(parent)
+    app.register_blueprint(parent)
+    app.register_blueprint(child, name="parent.other", url_prefix="/other")
+
+    assert client.post("/nested/").status_code == 200
+    assert client.post("/other/").status_code == 400
+
+
 def test_error_handler(app, client):
     @app.errorhandler(CSRFError)
     def handle_csrf_error(e):
