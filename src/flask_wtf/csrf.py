@@ -299,8 +299,38 @@ class CSRFProtect:
 
         g.csrf_valid = True  # mark this request as CSRF valid
 
+    def _is_blueprint_exempt(self):
+        name = request.blueprint
+        blueprint = current_app.blueprints.get(name)
+        if blueprint is None:
+            return False
+
+        if blueprint in self._exempt_blueprints:
+            return True
+
+        # Flask splits dotted aliases too, so verify each registration
+        # before inheriting an exemption from a possible parent.
+        for parent_name in request.blueprints[1:]:
+            parent = current_app.blueprints.get(parent_name)
+            if parent is None:
+                continue
+
+            alias = name.removeprefix(f"{parent_name}.")
+            if not any(
+                child is blueprint and options.get("name", child.name) == alias
+                for child, options in parent._blueprints
+            ):
+                continue
+
+            if parent in self._exempt_blueprints:
+                return True
+
+            name, blueprint = parent_name, parent
+
+        return False
+
     def _is_exempt(self):
-        if current_app.blueprints.get(request.blueprint) in self._exempt_blueprints:
+        if self._exempt_blueprints and self._is_blueprint_exempt():
             return True
 
         view = current_app.view_functions.get(request.endpoint)
@@ -325,6 +355,11 @@ class CSRFProtect:
             bp = Blueprint(...)
             csrf.exempt(bp)
 
+        Exempting a blueprint also exempts any blueprints nested under
+        it.
+
+        .. versionchanged:: 1.4.0
+            Exempting a parent blueprint also exempts nested blueprints.
         """
 
         if isinstance(view, Blueprint):

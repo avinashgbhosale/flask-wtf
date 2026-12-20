@@ -8,6 +8,9 @@ Unreleased
 
 - Require Flask >= 3.0, Werkzeug >= 3.0, WTForms >= 3.0 and
   ItsDangerous >= 2.1.2.
+- Exempting a parent blueprint with
+  :meth:`~flask_wtf.csrf.CSRFProtect.exempt` also exempts nested
+  blueprints. :issue:`697`
 
 Version 1.3.0
 -------------
