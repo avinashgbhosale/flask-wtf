@@ -300,7 +300,10 @@ class CSRFProtect:
         g.csrf_valid = True  # mark this request as CSRF valid
 
     def _is_exempt(self):
-        if current_app.blueprints.get(request.blueprint) in self._exempt_blueprints:
+        if any(
+            current_app.blueprints.get(bp) in self._exempt_blueprints
+            for bp in request.blueprints
+        ):
             return True
 
         view = current_app.view_functions.get(request.endpoint)
@@ -325,6 +328,11 @@ class CSRFProtect:
             bp = Blueprint(...)
             csrf.exempt(bp)
 
+        Exempting a blueprint also exempts any blueprints nested under
+        it.
+
+        .. versionchanged:: 1.4.0
+            Exempting a parent blueprint also exempts nested blueprints.
         """
 
         if isinstance(view, Blueprint):

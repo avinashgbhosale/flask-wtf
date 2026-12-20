@@ -138,7 +138,8 @@ needed, you can exclude some views using a decorator. ::
         # ...
         return 'ok'
 
-You can exclude all the views of a blueprint. ::
+You can exclude all the views of a blueprint (including any nested
+blueprints). ::
 
     csrf.exempt(account_blueprint)
 

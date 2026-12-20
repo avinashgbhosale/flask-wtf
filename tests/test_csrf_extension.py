@@ -247,6 +247,80 @@ def test_exempt_nested_blueprint(app, csrf, client):
     assert response.status_code == 200
 
 
+def test_exempt_parent_blueprint_exempts_nested(app, csrf, client):
+    parent = Blueprint("parent", __name__, url_prefix="/parent")
+    child = Blueprint("child", __name__, url_prefix="/child")
+    grandchild = Blueprint("grandchild", __name__, url_prefix="/grandchild")
+
+    @parent.route("/", methods=["POST"])
+    def parent_view():
+        pass
+
+    @child.route("/", methods=["POST"])
+    def child_view():
+        pass
+
+    @grandchild.route("/", methods=["POST"])
+    def grandchild_view():
+        pass
+
+    child.register_blueprint(grandchild)
+    parent.register_blueprint(child)
+    csrf.exempt(parent)
+    app.register_blueprint(parent)
+
+    assert client.post("/parent/").status_code == 200
+    assert client.post("/parent/child/").status_code == 200
+    assert client.post("/parent/child/grandchild/").status_code == 200
+    assert client.post("/").status_code == 400
+
+
+def test_exempt_intermediate_blueprint_does_not_exempt_parent(app, csrf, client):
+    parent = Blueprint("parent", __name__, url_prefix="/parent")
+    child = Blueprint("child", __name__, url_prefix="/child")
+    grandchild = Blueprint("grandchild", __name__, url_prefix="/grandchild")
+
+    @parent.route("/", methods=["POST"])
+    def parent_view():
+        pass
+
+    @child.route("/", methods=["POST"])
+    def child_view():
+        pass
+
+    @grandchild.route("/", methods=["POST"])
+    def grandchild_view():
+        pass
+
+    child.register_blueprint(grandchild)
+    parent.register_blueprint(child)
+    csrf.exempt(child)
+    app.register_blueprint(parent)
+
+    assert client.post("/parent/").status_code == 400
+    assert client.post("/parent/child/").status_code == 200
+    assert client.post("/parent/child/grandchild/").status_code == 200
+
+
+def test_exempt_parent_blueprint_shared_child_and_custom_name(app, csrf, client):
+    exempt_parent = Blueprint("exempt_parent", __name__, url_prefix="/exempt")
+    protected_parent = Blueprint("protected_parent", __name__, url_prefix="/protected")
+    shared_child = Blueprint("shared", __name__, url_prefix="/shared")
+
+    @shared_child.route("/", methods=["POST"])
+    def shared_view():
+        pass
+
+    exempt_parent.register_blueprint(shared_child)
+    protected_parent.register_blueprint(shared_child)
+    csrf.exempt(exempt_parent)
+    app.register_blueprint(exempt_parent, name="custom_exempt")
+    app.register_blueprint(protected_parent)
+
+    assert client.post("/exempt/shared/").status_code == 200
+    assert client.post("/protected/shared/").status_code == 400
+
+
 def test_error_handler(app, client):
     @app.errorhandler(CSRFError)
     def handle_csrf_error(e):
